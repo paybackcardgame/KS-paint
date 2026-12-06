@@ -270,11 +270,101 @@ function duplicate_layer(id = active_layer_id) {
  * @param {string} id
  */
 function select_layer(id) {
-	if (!layers.some((layer) => layer.id === id) || active_layer_id === id) {
+	if (!layers.some((layer) => layer.id === id)) {
 		return;
 	}
+	const changed = active_layer_id !== id || get_selected_layer_ids().length > 1;
 	active_layer_id = id;
+	selected_layer_ids = new Set([id]);
+	anchor_layer_id = id;
+	if (changed) {
+		$G.triggerHandler("layers-selection-changed");
+	}
+}
+
+// Extra layers selected alongside the active one (Shift = range, Cmd/Ctrl = toggle).
+/** @type {Set<string>} */
+let selected_layer_ids = new Set();
+/** @type {string | undefined} */
+let anchor_layer_id;
+
+/**
+ * Selected layer ids, bottom to top. Always contains the active layer.
+ * @returns {string[]}
+ */
+function get_selected_layer_ids() {
+	if (!selected_layer_ids.has(active_layer_id)) {
+		// Active layer was changed elsewhere (delete, undo, load): drop the stale multi-selection.
+		selected_layer_ids = new Set([active_layer_id]);
+	}
+	return layers.filter((layer) => selected_layer_ids.has(layer.id)).map((layer) => layer.id);
+}
+
+/**
+ * @param {string} id
+ * @param {{ range?: boolean, toggle?: boolean }} modifiers
+ */
+function extend_layer_selection(id, { range = false, toggle = false }) {
+	const index = layers.findIndex((layer) => layer.id === id);
+	if (index < 0) {
+		return;
+	}
+	const current = new Set(get_selected_layer_ids());
+	if (range) {
+		const anchor_index = Math.max(0, layers.findIndex((layer) => layer.id === (anchor_layer_id ?? active_layer_id)));
+		const [from, to] = anchor_index < index ? [anchor_index, index] : [index, anchor_index];
+		selected_layer_ids = new Set(layers.slice(from, to + 1).map((layer) => layer.id));
+		active_layer_id = id;
+	} else if (toggle) {
+		if (current.has(id)) {
+			if (current.size > 1) {
+				current.delete(id);
+				if (active_layer_id === id) {
+					active_layer_id = layers.filter((layer) => current.has(layer.id)).pop().id;
+				}
+			}
+		} else {
+			current.add(id);
+			active_layer_id = id;
+		}
+		selected_layer_ids = current;
+		anchor_layer_id = id;
+	}
 	$G.triggerHandler("layers-selection-changed");
+}
+
+/**
+ * Merge every selected layer into the lowest selected one (keeps its position).
+ * Refuses if any selected layer is locked, so a locked layer is never painted over.
+ */
+function merge_selected_layers() {
+	const ids = get_selected_layer_ids();
+	if (ids.length < 2) {
+		return false;
+	}
+	const selected = layers.filter((layer) => ids.includes(layer.id));
+	if (selected.some((layer) => layer.locked)) {
+		warn_layer_locked();
+		return false;
+	}
+	const [bottom, ...uppers] = selected;
+	for (const upper of uppers) {
+		if (upper.visible) {
+			bottom.ctx.save();
+			bottom.ctx.globalAlpha = upper.opacity;
+			bottom.ctx.drawImage(upper.canvas, 0, 0);
+			bottom.ctx.restore();
+		}
+		layers.splice(layers.indexOf(upper), 1);
+	}
+	bottom.name = uppers[uppers.length - 1].name;
+	active_layer_id = bottom.id;
+	selected_layer_ids = new Set([bottom.id]);
+	anchor_layer_id = bottom.id;
+	mark_layer_dirty(bottom.id);
+	composite_layers();
+	notify_layers_changed();
+	return true;
 }
 
 /**
@@ -568,9 +658,11 @@ export {
 	delete_layer,
 	draw_layers_except_active,
 	deserialize_layers_document,
+	extend_layer_selection,
 	flatten_layers,
 	get_active_layer,
 	get_active_layer_context,
+	get_selected_layer_ids,
 	initialize_layer_stack,
 	initialize_layer_stack_from_layers,
 	is_layer_locked,
@@ -578,6 +670,7 @@ export {
 	mark_all_layers_dirty,
 	mark_layer_dirty,
 	merge_layer_down,
+	merge_selected_layers,
 	move_layer,
 	rename_layer,
 	resize_layer_stack,

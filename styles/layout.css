@@ -671,6 +671,11 @@ whereas it breaks component docking calculations if used to shift the colors box
 	background: var(--Hilight, navy);
 	color: var(--HilightText, white);
 }
+.layer-row.multi-selected {
+	background: var(--Hilight, navy);
+	color: var(--HilightText, white);
+	opacity: 0.75;
+}
 .layer-row.dragging {
 	position: relative;
 	z-index: 2;

@@ -16,7 +16,7 @@ import { showMessageBox } from "./msgbox.js";
 import { simulateRandomGesturesPeriodically, simulatingGestures, stopSimulatingGestures } from "./simulate-random-gestures.js";
 import { speech_recognition_active, speech_recognition_available } from "./speech-recognition.js";
 import { get_theme, set_theme } from "./theme.js";
-import { add_layer, delete_layer, is_layer_locked, merge_layer_down, set_layer_locked } from "./layers.js";
+import { add_layer, delete_layer, get_selected_layer_ids, is_layer_locked, merge_layer_down, merge_selected_layers, set_layer_locked } from "./layers.js";
 import { shortcut, show_shortcut_settings_window } from "./shortcut-settings.js";
 import { TOOL_AIRBRUSH } from "./tools.js";
 
@@ -806,6 +806,15 @@ const menus = {
 			enabled: () => layers.findIndex((layer) => layer.id === active_layer_id) > 0,
 			action: () => { undoable({ name: "Merge Down" }, () => merge_layer_down()); },
 			description: localize("Merges the active layer with the layer below."),
+		},
+		{
+			label: localize("Merge &Selected Layers"),
+			...shortcut("layers.merge_selected", "Ctrl+E"),
+			// Ctrl+E is also Export PNG; this wins only while several layers are selected.
+			shortcut_priority: true,
+			enabled: () => get_selected_layer_ids().length > 1,
+			action: () => { undoable({ name: "Merge Layers" }, () => merge_selected_layers()); },
+			description: localize("Merges the selected layers into one."),
 		},
 		{
 			label: localize("&Lock Layer"),

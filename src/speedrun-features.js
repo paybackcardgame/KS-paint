@@ -33,7 +33,7 @@ const DEFAULT_KEYMAP = {
 	KeyB: "tool:TOOL_BRUSH",
 	KeyP: "tool:TOOL_PENCIL",
 	KeyE: "tool:TOOL_ERASER",
-	KeyA: "tool:TOOL_MAGIC_WAND",
+	KeyA: "fill-contiguous",
 	KeyI: "tool:TOOL_PICK_COLOR",
 	KeyG: "fill-contiguous",
 	KeyF: "fill-contiguous",
@@ -132,6 +132,11 @@ function load_keymap() {
 						delete parsed[code];
 						migrated = true;
 					}
+				}
+				// A used to be Magic Wand (still Shift+W); it's now a second Bucket key.
+				if (parsed.KeyA === "tool:TOOL_MAGIC_WAND") {
+					parsed.KeyA = "fill-contiguous";
+					migrated = true;
 				}
 				// + / - are reserved for cursor-centered zoom.
 				for (const code of ["Equal", "Minus", "NumpadAdd", "NumpadSubtract"]) {

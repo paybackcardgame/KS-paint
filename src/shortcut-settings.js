@@ -419,15 +419,15 @@ function handle_menu_shortcut_event(event) {
 	if (native.repeat) {
 		return false;
 	}
-	let matched = null;
+	/** @type {any[]} */
+	const matches = [];
 	for_each_menu_item((item) => {
-		if (matched || !item.shortcutLabel) {
-			return;
-		}
-		if (event_matches_shortcut(native, item.shortcutLabel)) {
-			matched = item;
+		if (item.shortcutLabel && event_matches_shortcut(native, item.shortcutLabel)) {
+			matches.push(item);
 		}
 	});
+	// An enabled `shortcut_priority` item beats earlier menu items sharing the same keys.
+	const matched = matches.find((item) => item.shortcut_priority && (typeof item.enabled !== "function" || item.enabled())) || matches[0];
 	if (!matched) {
 		return false;
 	}

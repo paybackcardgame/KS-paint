@@ -9,6 +9,9 @@ import {
 	delete_layer,
 	duplicate_layer,
 	merge_layer_down,
+	merge_selected_layers,
+	extend_layer_selection,
+	get_selected_layer_ids,
 	move_layer,
 	rename_layer,
 	select_layer,
@@ -166,10 +169,13 @@ function update_selection_ui() {
 	if (!$layers_list || !$opacity_input || !$opacity_value) {
 		return;
 	}
+	const selected_ids = get_selected_layer_ids();
 	$layers_list.find(".layer-row").each((_i, row) => {
 		const selected = row.getAttribute("data-layer-id") === active_layer_id;
+		const multi = selected_ids.includes(row.getAttribute("data-layer-id"));
 		row.classList.toggle("active", selected);
-		row.setAttribute("aria-selected", String(selected));
+		row.classList.toggle("multi-selected", multi && !selected);
+		row.setAttribute("aria-selected", String(multi));
 	});
 	const active = layers.find((layer) => layer.id === active_layer_id);
 	const percent = opacity_percent(active?.opacity ?? 1);
@@ -177,7 +183,7 @@ function update_selection_ui() {
 	$opacity_value.val(`${percent}%`);
 	if ($merge_button) {
 		const index = layers.findIndex((layer) => layer.id === active_layer_id);
-		$merge_button.prop("disabled", index <= 0);
+		$merge_button.prop("disabled", index <= 0 && selected_ids.length < 2);
 	}
 	if ($delete_button) {
 		const can_delete = layers.length > 1 && !active?.locked;
@@ -511,7 +517,7 @@ function render_layers() {
 
 	[...layers].reverse().forEach((layer) => {
 		const selected = layer.id === active_layer_id;
-		const $row = $(E("div")).addClass("layer-row").toggleClass("active", selected).toggleClass("layer-hidden", !layer.visible).toggleClass("layer-locked", !!layer.locked).attr({
+		const $row = $(E("div")).addClass("layer-row").toggleClass("active", selected).toggleClass("multi-selected", !selected && get_selected_layer_ids().includes(layer.id)).toggleClass("layer-hidden", !layer.visible).toggleClass("layer-locked", !!layer.locked).attr({
 			role: "option",
 			"aria-selected": String(selected),
 			"data-layer-id": layer.id,
@@ -573,6 +579,11 @@ function render_layers() {
 				return;
 			}
 			event.preventDefault();
+			if (pointer.shiftKey || pointer.metaKey || pointer.ctrlKey) {
+				last_name_pointerdown = null;
+				extend_layer_selection(layer.id, { range: pointer.shiftKey, toggle: !pointer.shiftKey });
+				return;
+			}
 			select_layer(layer.id);
 			if ($(event.target).closest(".layer-name").length) {
 				const previous = last_name_pointerdown;
@@ -675,7 +686,13 @@ function $LayersBox() {
 		type: "button",
 		title: "Merge down",
 		"aria-label": "Merge down",
-	}).addClass("layer-merge-button").html(MERGE_SVG).on("click", () => run_layer_action("Merge Down", () => merge_layer_down())));
+	}).addClass("layer-merge-button").html(MERGE_SVG).on("click", () => {
+		if (get_selected_layer_ids().length > 1) {
+			run_layer_action("Merge Layers", () => merge_selected_layers());
+		} else {
+			run_layer_action("Merge Down", () => merge_layer_down());
+		}
+	}));
 	const $new = $(E("button")).attr({
 		type: "button",
 		title: "New layer",

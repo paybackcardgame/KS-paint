@@ -170,7 +170,7 @@ class OnCanvasSelection extends OnCanvasObject {
 	/**
 	 * Lift pixels inside the current selection mask and punch a hole.
 	 * Default: copy/punch only the active layer, keeping each pixel's alpha.
-	 * All layers: lift each visible layer separately and punch that same layer,
+	 * All layers: lift each visible, unlocked layer separately and punch that same layer,
 	 * so a move can put every slice back without flattening.
 	 * @param {{ all_layers?: boolean }=} options
 	 */
@@ -180,7 +180,7 @@ class OnCanvasSelection extends OnCanvasObject {
 		const maskImageData = cutout.ctx.getImageData(0, 0, this.width, this.height);
 
 		const targets = all_layers ?
-			layers.filter((layer) => layer.visible) :
+			layers.filter((layer) => layer.visible && !layer.locked) : // locked layers stay put
 			[get_active_layer()];
 		/** @type {{ layerId: string, canvas: PixelCanvas }[]} */
 		const slices = [];
