@@ -3,7 +3,7 @@
 /* global file_name:writable */
 /* global $app, $canvas_area, current_history_node, localize, magnification, main_canvas, main_ctx, layers, redos, root_history_node, undos */
 // import { localize } from "./app-localization.js";
-import { cancel_pending_default_template } from "./document-template.js";
+import { apply_default_template_or_blank, cancel_pending_default_template } from "./document-template.js";
 import { change_url_param, get_uris, load_image_from_uri, make_history_node, open_from_image_info, reset_file, restore_history_state, show_error_message, show_resource_load_error_message, undoable, update_title } from "./functions.js";
 import { $G, debounce, get_help_folder_icon, image_data_match, is_discord_embed, make_canvas, to_canvas_coords } from "./helpers.js";
 import { deserialize_document_history, load_document_history, save_document_history, serialize_document_history } from "./history-persistence.js";
@@ -25,6 +25,21 @@ try {
 
 // Document pixels stay in localStorage; undo/redo history is stored in IndexedDB
 // because a full history tree is far too large for localStorage.
+
+/**
+ * True if every pixel is transparent or pure white, i.e. nothing has been drawn.
+ * @param {HTMLImageElement | HTMLCanvasElement | ImageData} source
+ */
+function is_blank_image(source) {
+	const canvas = make_canvas(source);
+	const { data } = canvas.ctx.getImageData(0, 0, canvas.width, canvas.height);
+	for (let i = 0; i < data.length; i += 4) {
+		if (data[i + 3] !== 0 && (data[i + 3] !== 255 || data[i] !== 255 || data[i + 1] !== 255 || data[i + 2] !== 255)) {
+			return false;
+		}
+	}
+	return true;
+}
 
 class LocalSession {
 	constructor(session_id) {
@@ -165,6 +180,15 @@ class LocalSession {
 				} else {
 					load_image_from_uri(uri).then((info) => {
 						if (this._ended || current_session !== this) {
+							return;
+						}
+						// A session where nothing was ever drawn (e.g. an old blank autosave behind a shared link)
+						// opens the default template instead of an empty canvas.
+						if (is_blank_image(info.image || info.image_data)) {
+							apply_default_template_or_blank({ prefer_bundled: true }).then(() => {
+								this._ready_to_save_history = true;
+								$G.triggerHandler("session-update");
+							});
 							return;
 						}
 						open_from_image_info(info, () => {
