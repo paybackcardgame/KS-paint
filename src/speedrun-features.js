@@ -39,6 +39,7 @@ const DEFAULT_KEYMAP = {
 	KeyF: "fill-contiguous",
 	KeyL: "tool:TOOL_FREE_FORM_SELECT",
 	KeyN: "tool:TOOL_LINE",
+	KeyQ: "tool:TOOL_LINE",
 	KeyC: "tool:TOOL_ELLIPSE",
 	KeyT: "tool:TOOL_TEXT",
 	KeyM: "tool:TOOL_SELECT",
