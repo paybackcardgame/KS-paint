@@ -6,11 +6,11 @@
 import { apply_default_template_or_blank, cancel_pending_default_template } from "./document-template.js";
 import { change_url_param, get_uris, load_image_from_uri, make_history_node, open_from_image_info, reset_file, restore_history_state, show_error_message, show_resource_load_error_message, undoable, update_title } from "./functions.js";
 import { $G, debounce, get_help_folder_icon, image_data_match, is_discord_embed, make_canvas, to_canvas_coords } from "./helpers.js";
-import { deserialize_document_history, load_document_history, save_document_history, serialize_document_history } from "./history-persistence.js";
+import { delete_document_history, deserialize_document_history, load_document_history, save_document_history, serialize_document_history } from "./history-persistence.js";
 import { deserialize_layers_document, initialize_layer_stack, initialize_layer_stack_from_layers, select_layer, serialize_layers_document } from "./layers.js";
 import { storage_quota_exceeded } from "./manage-storage.js";
 import { showMessageBox } from "./msgbox.js";
-import { localStore } from "./storage.js";
+import { localStore, note_backup_saved, remove_oldest_backup } from "./storage.js";
 
 const log = (...args) => {
 	window.console?.log(...args);
@@ -62,18 +62,29 @@ class LocalSession {
 				show_error_message("Failed to serialize the document for local backup.", error);
 				return;
 			}
-			localStore.set(ls_key, payload, (err) => {
-				if (err) {
-					// @ts-ignore (quotaExceeded is added by storage.js)
-					if (err.quotaExceeded) {
-						storage_quota_exceeded();
+			const save = () => localStore.set(ls_key, payload, (err) => {
+				if (!err) {
+					note_backup_saved(ls_key);
+					return;
+				}
+				// @ts-ignore (quotaExceeded is added by storage.js)
+				if (err.quotaExceeded) {
+					// Storage is full: drop the oldest other backup (and its undo history) and retry.
+					// Only warn once this document's backup can't fit even on its own.
+					const removed_key = remove_oldest_backup(ls_key);
+					if (removed_key) {
+						delete_document_history(removed_key.replace(/^image#/, ""));
+						save();
 					} else {
-						// e.g. localStorage is disabled
-						// (or there's some other error?)
-						// @TODO: show warning with "Don't tell me again" type option
+						storage_quota_exceeded();
 					}
+				} else {
+					// e.g. localStorage is disabled
+					// (or there's some other error?)
+					// @TODO: show warning with "Don't tell me again" type option
 				}
 			});
+			save();
 		};
 		this.save_image_to_storage_soon = debounce(this.save_image_to_storage_immediately, 100);
 		this.save_history_to_storage_immediately = () => {

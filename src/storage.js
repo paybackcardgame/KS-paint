@@ -81,5 +81,52 @@ const localStore = {
 	},
 };
 
-export { localStore };
+// localStorage only holds ~5MB per site and every document gets its own image# backup,
+// so remember when each was last saved to know which to drop first when it fills up.
+const BACKUP_TIMES_KEY = "image-backup-times";
+
+/** @returns {Record<string, number>} */
+function read_backup_times() {
+	try {
+		return JSON.parse(localStorage.getItem(BACKUP_TIMES_KEY)) || {};
+	} catch (_error) {
+		return {};
+	}
+}
+
+/** @param {Record<string, number>} times */
+function write_backup_times(times) {
+	try {
+		localStorage.setItem(BACKUP_TIMES_KEY, JSON.stringify(times));
+	} catch (_error) { /* a missing time only makes that backup look older */ }
+}
+
+/** @param {string} key */
+function note_backup_saved(key) {
+	const times = read_backup_times();
+	times[key] = Date.now();
+	write_backup_times(times);
+}
+
+/**
+ * Remove the least recently saved image# backup other than keep_key.
+ * Backups saved before times were recorded count as oldest.
+ * @param {string} keep_key
+ * @returns {string | null} the removed key, or null if there was nothing else to remove
+ */
+function remove_oldest_backup(keep_key) {
+	const times = read_backup_times();
+	const keys = Object.keys(localStorage).filter((k) => k.startsWith("image#") && k !== keep_key);
+	if (keys.length === 0) {
+		return null;
+	}
+	keys.sort((a, b) => (times[a] || 0) - (times[b] || 0));
+	const oldest = keys[0];
+	localStorage.removeItem(oldest);
+	delete times[oldest];
+	write_backup_times(times);
+	return oldest;
+}
+
+export { localStore, note_backup_saved, remove_oldest_backup };
 
