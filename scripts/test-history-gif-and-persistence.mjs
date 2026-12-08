@@ -71,7 +71,7 @@ assert.equal(sampled[sampled.length - 1], 99);
 assert.ok(sampled.length <= 5);
 assert.deepEqual(subsample_indices(10, 3), [0, 5, 9]);
 
-assert.equal(HISTORY_GIF_FRAME_DELAY_MS, 250);
+assert.equal(HISTORY_GIF_FRAME_DELAY_MS, 30);
 assert.deepEqual(drop_every_other_indices([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]), [0, 2, 4, 6, 8, 9]);
 assert.deepEqual(drop_every_other_indices([0, 2, 4, 6, 8, 9]), [0, 4, 8, 9]);
 assert.deepEqual(drop_every_other_indices([0, 1]), [0, 1]);
@@ -114,8 +114,9 @@ const tight = plan_history_gif({
 });
 assert.equal(tight.subsampled, false);
 assert.deepEqual(tight.frame_indices, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
-assert.equal(tight.scaled, true);
-assert.ok(tight.width * tight.height * 4 * 10 <= 20 * 100 * 4);
+assert.equal(tight.scaled, false);
+assert.equal(tight.width, 100);
+assert.equal(tight.height, 100);
 
 const huge = plan_history_gif({
 	frame_count: 200,
@@ -125,10 +126,10 @@ const huge = plan_history_gif({
 	max_dimension: 1280,
 	max_frames: 400,
 });
-assert.equal(huge.scaled, true);
-assert.ok(huge.width <= 1280);
-assert.ok(huge.height <= 1280);
-assert.ok(huge.width * huge.height * 4 * huge.frame_indices.length <= 64 * 1024 * 1024);
+assert.equal(huge.scaled, false);
+assert.equal(huge.width, 4000);
+assert.equal(huge.height, 4000);
+assert.equal(huge.frame_indices.length, 200);
 
 assert.equal(is_out_of_memory_error(new RangeError("Failed to execute 'getImageData' on 'CanvasRenderingContext2D': Out of memory at ImageData creation")), true);
 assert.equal(is_out_of_memory_error(new Error("boom")), false);

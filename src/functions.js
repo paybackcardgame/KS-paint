@@ -2249,11 +2249,8 @@ function render_history_as_gif() {
 	};
 
 	/**
-	 * @param {number} max_copy_bytes
-	 * @param {number} max_dimension
-	 * @param {number} max_frames
 	 */
-	const encode_gif = async (max_copy_bytes, max_dimension, max_frames) => {
+	const encode_gif = async () => {
 		if (cancelled) {
 			return null;
 		}
@@ -2262,9 +2259,6 @@ function render_history_as_gif() {
 			frame_count: frame_history_nodes.length,
 			width: source_width,
 			height: source_height,
-			max_copy_bytes,
-			max_dimension,
-			max_frames,
 		});
 		const frames = plan.frame_indices.map((index) => frame_history_nodes[index]);
 		const gif = new GIF({
@@ -2301,15 +2295,7 @@ function render_history_as_gif() {
 
 	(async () => {
 		try {
-			let result = null;
-			try {
-				result = await encode_gif(64 * 1024 * 1024, 1280, Infinity);
-			} catch (error) {
-				if (!is_out_of_memory_error(error)) {
-					throw error;
-				}
-				result = await encode_gif(16 * 1024 * 1024, 640, Infinity);
-			}
+			const result = await encode_gif();
 			if (cancelled || !result) {
 				return;
 			}

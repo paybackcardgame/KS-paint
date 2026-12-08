@@ -5,8 +5,8 @@ const DEFAULT_MAX_COPY_BYTES = 64 * 1024 * 1024;
 const DEFAULT_MAX_DIMENSION = 1280;
 /** Kept for callers; frames are no longer dropped to meet this cap. */
 const DEFAULT_MAX_FRAMES = Infinity;
-/** Frame duration for Render History As GIF. GIF stores delay in 1/100s, so 25 = 250ms. */
-const HISTORY_GIF_FRAME_DELAY_MS = 250;
+/** Frame duration for Render History As GIF. GIF stores delay in 1/100s, so 3 = 30ms. */
+const HISTORY_GIF_FRAME_DELAY_MS = 30;
 
 /**
  * @param {unknown} error
@@ -82,18 +82,9 @@ function subsample_indices(length, max_count) {
  */
 
 /**
- * @param {number} width
- * @param {number} height
- * @param {number} frame_count
- * @returns {number}
- */
-function copy_bytes_for(width, height, frame_count) {
-	return width * height * 4 * Math.max(1, frame_count);
-}
-
-/**
- * Pick GIF dimensions so gif.js copies stay within a memory budget.
- * Every history frame is kept; oversized exports shrink pixels instead of dropping frames.
+ * Plan a history GIF at the document's exact resolution with every history frame.
+ * The legacy limit options remain accepted for caller compatibility, but intentionally
+ * do not change the dimensions or drop frames.
  * @param {object} options
  * @param {number} options.frame_count
  * @param {number} options.width
@@ -107,42 +98,17 @@ function plan_history_gif({
 	frame_count,
 	width,
 	height,
-	max_copy_bytes = DEFAULT_MAX_COPY_BYTES,
-	max_dimension = DEFAULT_MAX_DIMENSION,
 }) {
 	const source_width = Math.max(1, Math.round(Number(width) || 1));
 	const source_height = Math.max(1, Math.round(Number(height) || 1));
 	const count = Math.max(0, frame_count | 0);
 	const frame_indices = Array.from({ length: count }, (_, i) => i);
 
-	const dim_scale = Math.min(1, max_dimension / Math.max(source_width, source_height));
-	let gif_width = Math.max(1, Math.round(source_width * dim_scale));
-	let gif_height = Math.max(1, Math.round(source_height * dim_scale));
-
-	let copy_bytes = copy_bytes_for(gif_width, gif_height, frame_indices.length);
-	if (copy_bytes > max_copy_bytes) {
-		const frame_n = Math.max(1, frame_indices.length);
-		const scale = Math.sqrt(max_copy_bytes / copy_bytes);
-		gif_width = Math.max(1, Math.floor(gif_width * scale));
-		gif_height = Math.max(1, Math.floor(gif_height * scale));
-		copy_bytes = copy_bytes_for(gif_width, gif_height, frame_n);
-		while (copy_bytes > max_copy_bytes && (gif_width > 1 || gif_height > 1)) {
-			if (gif_width >= gif_height && gif_width > 1) {
-				gif_width -= 1;
-			} else if (gif_height > 1) {
-				gif_height -= 1;
-			} else {
-				break;
-			}
-			copy_bytes = copy_bytes_for(gif_width, gif_height, frame_n);
-		}
-	}
-
 	return {
-		width: gif_width,
-		height: gif_height,
+		width: source_width,
+		height: source_height,
 		frame_indices,
-		scaled: gif_width !== source_width || gif_height !== source_height,
+		scaled: false,
 		subsampled: false,
 	};
 }
